@@ -638,18 +638,43 @@ index bff72bd613f34fc7e2f785f0961c15678d524a71..4bc98eb6404d82187ccb5ef4df2df521
                  "clientModules",
                  "ssrModuleMapping",
 diff --git a/dist/cli/build/patches/plugins/next-server.js b/dist/cli/build/patches/plugins/next-server.js
-index f57f2c9ffb356ee6eed19c61d623c8a461de2ef3..df6e4bc21a4d04e86b9d6200272fb5eddf70d4ca 100644
+index f57f2c9ffb356ee6eed19c61d623c8a461de2ef3..2b9f858b2b57da4ff0ae6dfbccda7530eb529a64 100644
 --- a/dist/cli/build/patches/plugins/next-server.js
 +++ b/dist/cli/build/patches/plugins/next-server.js
-@@ -28,6 +28,7 @@
+@@ -7,7 +7,7 @@
+  * - Override the cache and composable cache handlers
+  */
+ import path from "node:path";
+-import { getPackagePath } from "@opennextjs/aws/build/helper.js";
++import { compareSemver, getPackagePath } from "@opennextjs/aws/build/helper.js";
+ import { patchCode } from "@opennextjs/aws/build/patch/astCodePatcher.js";
+ import { getCrossPlatformPathRegex } from "@opennextjs/aws/utils/regex.js";
+ import { normalizePath } from "../../../utils/normalize-path.js";
+@@ -18,7 +18,7 @@
+                 escape: false,
+             }),
+             contentFilter: /getBuildId\(/,
+-            callback: async ({ contents }) => {
++            callback: async ({ contents, path: serverPath }) => {
+                 const { outputDir } = buildOpts;
+                 contents = patchCode(contents, buildIdRule);
+                 const outputPath = path.join(outputDir, "server-functions/default");
+@@ -28,6 +28,14 @@
                  contents = patchCode(contents, createComposableCacheHandlersRule(composableCacheHandler));
                  // Node middleware are not supported on Cloudflare yet
                  contents = patchCode(contents, disableNodeMiddlewareRule);
-+                contents = patchCode(contents, disableMiddlewareConfigRule);
++                if (!compareSemver(buildOpts.nextVersion, "<", "16.5.0")) {
++                    const patched = patchCode(contents, disableMiddlewareConfigRule);
++                    if (patched === contents) {
++                        throw new Error("Failed to patch Next.js " + buildOpts.nextVersion +
++                            " middleware config in " + serverPath + " (getMiddlewareConfig).");
++                    }
++                    contents = patched;
++                }
                  contents = patchCode(contents, attachRequestMetaRule);
                  return contents;
              },
-@@ -43,6 +44,19 @@
+@@ -43,6 +51,19 @@
  fix: |-
    async loadNodeMiddleware($$$PARAMS) {
      // patched by open next

@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
-import { mkdtemp, mkdir, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-import { runInNewContext } from "node:vm";
+import { runInNewContext, runInThisContext } from "node:vm";
 import { test } from "node:test";
 
 const require = createRequire(import.meta.url);
@@ -66,21 +66,52 @@ test("Cloudflare inlines preview props and scoped client references without file
   }
 });
 
-test("Cloudflare leaves proxy dispatch to OpenNext without loading a native middleware manifest", async () => {
+function nextServerUpdater() {
   const root = tmpdir();
   let updates;
   patchNextServer({
     updateContent(_name, entries) { updates = entries; },
-  }, { outputDir: root, monorepoRoot: root, appBuildOutputPath: root });
-  const code = await updates[0].callback({ contents: `
-    class NextServer {
-      getBuildId() { return "fixture"; }
-      getMiddlewareConfig() { throw new Error("Dynamic middleware manifest load"); }
-      async loadNodeMiddleware() { throw new Error("Duplicate Node middleware dispatch"); }
-    }
-    new NextServer();
-  ` });
-  const server = runInNewContext(code);
+  }, {
+    nextVersion: require("next/package.json").version,
+    outputDir: root,
+    monorepoRoot: root,
+    appBuildOutputPath: root,
+  });
+  return updates[0];
+}
+
+test("Cloudflare leaves proxy dispatch to OpenNext in the installed Next server", async () => {
+  const serverPath = require.resolve("next/dist/server/next-server.js");
+  const contents = await readFile(serverPath, "utf8");
+  const updater = nextServerUpdater();
+  assert.match(serverPath, updater.filter);
+  assert.ok(contents.match(updater.contentFilter), "OpenNext must pick up the installed server module");
+  const code = await updater.callback({ contents, path: serverPath });
+  const serverModule = { exports: {} };
+  const load = runInThisContext(
+    `(function (exports, require, module, __filename, __dirname) {\n${code}\n})`,
+    { filename: serverPath },
+  );
+  load(serverModule.exports, createRequire(serverPath), serverModule, serverPath, path.dirname(serverPath));
+  const server = Object.create(serverModule.exports.default.prototype);
+  Object.defineProperty(server, "distDir", {
+    get() { throw new Error("The Worker must not try to resolve a middleware manifest on disk"); },
+  });
   assert.equal(server.getMiddlewareConfig(), undefined);
   assert.equal(await server.loadNodeMiddleware(), undefined);
+});
+
+test("Cloudflare packaging fails when the middleware config rewrite no longer matches", async () => {
+  const serverPath = require.resolve("next/dist/server/next-server.js");
+  const updater = nextServerUpdater();
+  const contents = `
+    class NextServer {
+      getBuildId() { return "fixture"; }
+      getRenamedMiddlewareConfig() { throw new Error("Dynamic middleware manifest load"); }
+    }
+  `;
+  await assert.rejects(
+    updater.callback({ contents, path: serverPath }),
+    /Failed to patch Next\.js .* middleware config .*getMiddlewareConfig/,
+  );
 });
