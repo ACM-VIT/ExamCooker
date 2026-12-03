@@ -59,6 +59,41 @@ small separate Workers to avoid loading Next.js for each Durable Object call.
 Keep `enableCacheInterception: false` so Next resumes dynamic PPR boundaries.
 Personalized HTTP responses must remain private/no-store.
 
+### Next.js 16.5 compatibility
+
+Turbopack's build improvements, disk-cache cleanup, and bundle analysis run at
+build time and don't require a new Worker capability. The app keeps OpenNext's
+existing proxy dispatch and Cache Components patches. The adapter patch also
+preserves 16.5's compact client-reference manifests and Turbopack's
+promise-returning chunk loader. The Next server skips its middleware manifest
+lookup because OpenNext bundles the proxy separately. Upstream still tracks
+full Cache Components support in
+[OpenNext #1318](https://github.com/opennextjs/opennextjs-cloudflare/pull/1318).
+
+Don't switch existing functions to `use cache: remote` yet. The OpenNext patch sends
+both default and remote function entries through the same composable handler,
+and ExamCooker intentionally keeps those entries regional, rather than
+persisting them in R2. Before switching a public lookup to `use cache: remote`,
+verify reuse across two builds and tag invalidation on the canary. Next can
+also fall back to build-scoped keys for dependencies with dynamic environment
+reads, including the database client's configuration.
+
+Leave Go Route Handlers and Next's experimental safe image optimizer off. Go
+needs a native executable, and the production Worker already uses Cloudflare's
+Images binding rather than Next's Linux image optimizer.
+
+The first Go candidate would be the cold first-page preview render
+(`cloudflare/pdf-preview-worker.ts`, `/render`), not the upload API wrapper.
+The renderer opens and rasterizes a PDF, copies pixels, then encodes PNG
+before Cloudflare Images produces WebP. Measure those phases and cold-preview
+p95 before moving anything. First try generating the preview at upload or
+publication and reusing the existing R2 entry keyed to the source ETag.
+If cache misses are frequent and rendering still dominates, compare the
+current Worker with a private native render endpoint on Linux. A Next Go
+handler is an option there only with a compatible renderer (Next builds Go
+with CGO disabled). Keep R2 hits, range delivery, authentication and the upload
+receipt in the current Workers.
+
 Old Azure pages must reload before submitting Server Actions. Tabs opened on an
 earlier build keep loading that build's hashed files after a deploy: each
 production version copies its `/_next/static` chunks, CSS, media and PDF engine
