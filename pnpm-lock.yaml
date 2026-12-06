@@ -199,7 +199,7 @@ overrides:
 
 patchedDependencies:
   '@opennextjs/aws@4.1.9': 8cc86dd161e297b8782c0370b04ea43d9c039368b4548f085203fbe8c35a2563
-  '@opennextjs/cloudflare@1.20.10': 7c24df44d2d07b765a0773ff19f4b2e5ea9052511102e930c8244093c295bcc1
+  '@opennextjs/cloudflare@1.20.10': 7ca49a49bb77bf3abf19987aa66e7eb43ac0f02ddc1f92a70832625721592c21
   youtube-video-element@1.9.0: 26c263d2479561a377bf6a5ed4392e0f4277dd90702922cf0012f01c83aa641d
 
 importers:
@@ -298,7 +298,7 @@ importers:
         version: 2.3.1
       '@opennextjs/cloudflare':
         specifier: 1.20.10
-        version: 1.20.10(patch_hash=7c24df44d2d07b765a0773ff19f4b2e5ea9052511102e930c8244093c295bcc1)(next@16.5.0(@babel/core@8.0.1)(@types/node@26.6.5)(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(supports-color@10.2.2)(wrangler@4.149.0(@cloudflare/workers-types@5.20261012.1)(@types/node@26.6.5))
+        version: 1.20.10(patch_hash=7ca49a49bb77bf3abf19987aa66e7eb43ac0f02ddc1f92a70832625721592c21)(next@16.5.0(@babel/core@8.0.1)(@types/node@26.6.5)(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(supports-color@10.2.2)(wrangler@4.149.0(@cloudflare/workers-types@5.20261012.1)(@types/node@26.6.5))
       '@posthog/react':
         specifier: ^1.11.3
         version: 1.11.3(@types/react@19.3.0)(posthog-js@1.438.8(@types/react@19.3.0)(preact-render-to-string@5.2.6)(react@19.3.0))(react@19.3.0)
@@ -8522,7 +8522,7 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  '@opennextjs/cloudflare@1.20.10(patch_hash=7c24df44d2d07b765a0773ff19f4b2e5ea9052511102e930c8244093c295bcc1)(next@16.5.0(@babel/core@8.0.1)(@types/node@26.6.5)(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(supports-color@10.2.2)(wrangler@4.149.0(@cloudflare/workers-types@5.20261012.1)(@types/node@26.6.5))':
+  '@opennextjs/cloudflare@1.20.10(patch_hash=7ca49a49bb77bf3abf19987aa66e7eb43ac0f02ddc1f92a70832625721592c21)(next@16.5.0(@babel/core@8.0.1)(@types/node@26.6.5)(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(supports-color@10.2.2)(wrangler@4.149.0(@cloudflare/workers-types@5.20261012.1)(@types/node@26.6.5))':
     dependencies:
       '@ast-grep/napi': 0.45.3
       '@dotenvx/dotenvx': 2.34.2
