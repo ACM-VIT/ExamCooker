@@ -66,10 +66,10 @@ test("Cloudflare inlines preview props and scoped client references without file
   }
 });
 
-function nextServerUpdater() {
+function patchInstalledNextServer() {
   const root = tmpdir();
   let updates;
-  patchNextServer({
+  const plugin = patchNextServer({
     updateContent(_name, entries) { updates = entries; },
   }, {
     nextVersion: require("next/package.json").version,
@@ -77,7 +77,13 @@ function nextServerUpdater() {
     monorepoRoot: root,
     appBuildOutputPath: root,
   });
-  return updates[0];
+  let onEnd;
+  plugin.setup({ onEnd(callback) { onEnd = callback; } });
+  return { updater: updates[0], onEnd };
+}
+
+function nextServerUpdater() {
+  return patchInstalledNextServer().updater;
 }
 
 test("Cloudflare leaves proxy dispatch to OpenNext in the installed Next server", async () => {
@@ -114,4 +120,17 @@ test("Cloudflare packaging fails when the middleware config rewrite no longer ma
     updater.callback({ contents, path: serverPath }),
     /Failed to patch Next\.js .* middleware config .*getMiddlewareConfig/,
   );
+});
+
+test("Cloudflare packaging fails when the Next server module is never rewritten", async () => {
+  const { onEnd } = patchInstalledNextServer();
+  assert.throws(() => onEnd({ errors: [] }), /middleware config patch matched nothing/);
+  assert.doesNotThrow(() => onEnd({ errors: [{ text: "earlier failure" }] }));
+});
+
+test("Cloudflare packaging passes once the installed Next server is rewritten", async () => {
+  const serverPath = require.resolve("next/dist/server/next-server.js");
+  const { updater, onEnd } = patchInstalledNextServer();
+  await updater.callback({ contents: await readFile(serverPath, "utf8"), path: serverPath });
+  assert.doesNotThrow(() => onEnd({ errors: [] }));
 });
