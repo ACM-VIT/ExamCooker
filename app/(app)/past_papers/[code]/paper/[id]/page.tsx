@@ -4,6 +4,7 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import PageBreadcrumbRow from "@/app/components/common/page-breadcrumb-row";
 import PDFViewerClient from '@/app/components/pdf-viewer-client';
 import type { Metadata } from "next";
+import { navigation } from "next/cache";
 import { notFound, permanentRedirect } from "next/navigation";
 import DirectionalTransition from "@/app/components/common/directional-transition";
 import RecentPaperStrip from "@/app/components/past_papers/recent-paper-strip";
@@ -207,7 +208,7 @@ async function SiblingPaperLink({ siblingPaperPromise, canonicalCode, siblingSea
                         ),
                         siblingSearchString,
                     )}
-                    prefetch
+                    prefetch="navigation"
                     transitionTypes={["nav-forward"]}
                     className="inline-flex items-center justify-center border border-black/15 bg-white px-3 py-2 text-sm font-semibold text-black transition hover:border-black/30 hover:bg-black/5 dark:border-[#D5D5D5]/15 dark:bg-[#0C1222] dark:text-[#D5D5D5] dark:hover:border-[#D5D5D5]/30 dark:hover:bg-white/5"
                 >
@@ -251,10 +252,15 @@ async function AdjacentPaperNavigation({ adjacentPapersPromise, canonicalCode, s
     );
 }
 
-async function RelatedPaperSection({ relatedPapersPromise }: {
-    relatedPapersPromise: ReturnType<typeof getRelatedPapersForCourse>;
+async function RelatedPaperSection({ paperId, courseId, examType }: {
+    paperId: string;
+    courseId: string;
+    examType: ExamType | null;
 }) {
-    const relatedPapers = await relatedPapersPromise;
+    // Most paper links should warm the viewer without looking up recommendations.
+    // The question-paper/answer-key link opts in to this section explicitly.
+    await navigation();
+    const relatedPapers = await getRelatedPapersForCourse({ paperId, courseId, examType, limit: 8 });
     const relatedItems = relatedPapers.map((item) => ({
         id: item.id,
         title: item.title,
@@ -319,14 +325,6 @@ async function PaperViewerContent({
     });
     const courseId = paper.courseId;
 
-    const relatedPapersPromise = courseId
-        ? getRelatedPapersForCourse({
-              paperId: paper.id,
-              courseId,
-              examType: paper.examType,
-              limit: 8,
-          })
-        : Promise.resolve([]);
     const siblingPaperPromise = courseId
         ? getSiblingPastPaper({
               paperId: paper.id,
@@ -358,8 +356,7 @@ async function PaperViewerContent({
                   sort: parsedSearchParams.sort,
               })
         : Promise.resolve({ prev: null, next: null });
-    // Start secondary lookups together, but stream each section independently.
-    // The PDF URL and viewer must not wait for recommendations or navigation.
+    // Stream each secondary section independently of the viewer.
 
     const metaPills: Array<{ className?: string; value: string }> = [];
     if (displayExam) metaPills.push({ value: displayExam });
@@ -434,9 +431,11 @@ async function PaperViewerContent({
                         </div>
                     </div>
 
-                    <Suspense fallback={null}>
-                        <RelatedPaperSection relatedPapersPromise={relatedPapersPromise} />
-                    </Suspense>
+                    {courseId && (
+                        <Suspense fallback={null}>
+                            <RelatedPaperSection paperId={paper.id} courseId={courseId} examType={paper.examType} />
+                        </Suspense>
+                    )}
                 </div>
         </>
     );

@@ -77,6 +77,11 @@ back to the checked-in dataset when its upstream is unavailable.
 ## Commands
 
 - `pnpm build` / `pnpm start`: build and serve the app.
+- `pnpm build --turbopack --analyze`: build and write a bundle report to
+  `.next/diagnostics/analyze` without a second compilation. Serve that directory
+  over HTTP to view the report, or run `pnpm exec next analyze export` for JSON
+  Lines. Set `EC_CLOUDFLARE_BUILD=1` for the Worker build's aliases when
+  comparing Cloudflare-bound bundles.
 - `pnpm exec tsc --noEmit`: check web types.
 - `pnpm mcp:test`: run MCP tests.
 - `pnpm exec tsx --test path/to/module.test.ts`: run a focused test.
@@ -86,6 +91,21 @@ back to the checked-in dataset when its upstream is unavailable.
 
 There is no ESLint setup. Next.js 16 removed `next lint`.
 Exercise changed pages and API routes with the dev server as well.
+
+## Paper viewer prefetching
+
+Ordinary paper links can prefetch the viewer without running the related-paper
+lookup. The related strip sits behind `navigation()` and streams independently
+of the PDF on navigation. Only the paired question-paper/answer-key button
+uses `prefetch="navigation"`, since it's a direct follow-up from the current
+paper. Leave bulk lists and previous/next arrows at their existing prefetch
+levels to avoid warming recommendations for every visible paper.
+
+Check prefetch behavior in a production build, where Next.js enables automatic
+link prefetches. Compare a visible adjacent-paper link with the paired-paper
+button and verify that the related strip still appears after clicking either.
+Use browser Network to compare RSC response sizes and server logs to check
+whether the related-paper lookup ran before navigation.
 
 ## Layout
 
