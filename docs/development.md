@@ -104,8 +104,10 @@ levels to avoid warming recommendations for every visible paper.
 Check prefetch behavior in a production build, where Next.js enables automatic
 link prefetches. Compare a visible adjacent-paper link with the paired-paper
 button and verify that the related strip still appears after clicking either.
-Use browser Network to compare RSC response sizes and server logs to check
-whether the related-paper lookup ran before navigation.
+Use browser Network to compare RSC response sizes, and check whether a
+prefetch response already contains the related strip (`RelatedPaperSection`)
+before you click. The lookup writes no log, and its `"use cache"` wrapper skips
+it on cache hits.
 
 ## Layout
 

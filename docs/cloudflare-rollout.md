@@ -87,7 +87,10 @@ The first Go candidate would be the cold first-page preview render
 The renderer opens and rasterizes a PDF, copies pixels, then encodes PNG
 before Cloudflare Images produces WebP. Measure those phases and cold-preview
 p95 before moving anything. First try generating the preview at upload or
-publication and reusing the existing R2 entry keyed to the source ETag.
+publication and reusing the existing R2 entry. Previews live at
+`_previews/v1/{document}/p{page}-r{rotation}.webp`, and the reader reuses one
+only when its `sourceEtag` metadata matches the PDF's current ETag, so an
+upload-time generator must write that key and that metadata.
 If cache misses are frequent and rendering still dominates, compare the
 current Worker with a private native render endpoint on Linux. A Next Go
 handler is an option there only with a compatible renderer (Next builds Go
