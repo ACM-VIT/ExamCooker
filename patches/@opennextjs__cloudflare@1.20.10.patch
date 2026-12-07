@@ -612,7 +612,7 @@ index 0000000000000000000000000000000000000000..9e338e8602330977891da3f7013bbf96
 +    return patched;
 +}
 diff --git a/dist/cli/build/patches/plugins/load-manifest.js b/dist/cli/build/patches/plugins/load-manifest.js
-index bff72bd613f34fc7e2f785f0961c15678d524a71..c6758d696e908fbdbcd824783f8c3a085319d4fa 100644
+index bff72bd613f34fc7e2f785f0961c15678d524a71..4bc98eb6404d82187ccb5ef4df2df5214830ebec 100644
 --- a/dist/cli/build/patches/plugins/load-manifest.js
 +++ b/dist/cli/build/patches/plugins/load-manifest.js
 @@ -31,7 +31,7 @@ async function getLoadManifestRule(buildOpts) {
@@ -624,6 +624,133 @@ index bff72bd613f34fc7e2f785f0961c15678d524a71..c6758d696e908fbdbcd824783f8c3a08
          windowsPathsNoEscape: true,
          nodir: true,
      });
+@@ -93,6 +93,12 @@ async function getEvalManifestRule(buildOpts) {
+             // `page_client-reference-manifest.js` files could contain large repeated values.
+             // Factor out large values into separate variables to reduce the overall size of the generated code.
+             let manifest = await readFile(path, "utf-8");
++            // Next 16.5's compact manifest contains an IIFE with local helpers
++            // and shared arrays. Its values cannot be hoisted out of that scope.
++            if (manifest.trimStart().startsWith("(() => {")) {
++                factoredManifest.set(path, manifest);
++                continue;
++            }
+             for (const key of [
+                 "clientModules",
+                 "ssrModuleMapping",
+diff --git a/dist/cli/build/patches/plugins/next-server.js b/dist/cli/build/patches/plugins/next-server.js
+index f57f2c9ffb356ee6eed19c61d623c8a461de2ef3..b1db5c647951b6788839957bce9eac8b3f1e8178 100644
+--- a/dist/cli/build/patches/plugins/next-server.js
++++ b/dist/cli/build/patches/plugins/next-server.js
+@@ -7,18 +7,20 @@
+  * - Override the cache and composable cache handlers
+  */
+ import path from "node:path";
+-import { getPackagePath } from "@opennextjs/aws/build/helper.js";
++import { compareSemver, getPackagePath } from "@opennextjs/aws/build/helper.js";
+ import { patchCode } from "@opennextjs/aws/build/patch/astCodePatcher.js";
+ import { getCrossPlatformPathRegex } from "@opennextjs/aws/utils/regex.js";
+ import { normalizePath } from "../../../utils/normalize-path.js";
+ export function patchNextServer(updater, buildOpts) {
+-    return updater.updateContent("next-server", [
++    const requiresMiddlewareConfigRewrite = !compareSemver(buildOpts.nextVersion, "<", "16.5.0");
++    let middlewareConfigRewritten = false;
++    updater.updateContent("next-server", [
+         {
+             filter: getCrossPlatformPathRegex(String.raw `/next/dist/server/next-server\.js$`, {
+                 escape: false,
+             }),
+             contentFilter: /getBuildId\(/,
+-            callback: async ({ contents }) => {
++            callback: async ({ contents, path: serverPath }) => {
+                 const { outputDir } = buildOpts;
+                 contents = patchCode(contents, buildIdRule);
+                 const outputPath = path.join(outputDir, "server-functions/default");
+@@ -28,11 +30,37 @@ export function patchNextServer(updater, buildOpts) {
+                 contents = patchCode(contents, createComposableCacheHandlersRule(composableCacheHandler));
+                 // Node middleware are not supported on Cloudflare yet
+                 contents = patchCode(contents, disableNodeMiddlewareRule);
++                if (requiresMiddlewareConfigRewrite) {
++                    const patched = patchCode(contents, disableMiddlewareConfigRule);
++                    if (patched === contents) {
++                        throw new Error("Failed to patch Next.js " + buildOpts.nextVersion +
++                            " middleware config in " + serverPath + " (getMiddlewareConfig).");
++                    }
++                    contents = patched;
++                    middlewareConfigRewritten = true;
++                }
+                 contents = patchCode(contents, attachRequestMetaRule);
+                 return contents;
+             },
+         },
+     ]);
++    return {
++        name: "next-server",
++        setup(build) {
++            // `ContentUpdater` silently skips the callback above when its path or content filter
++            // stops matching, so the in-callback check alone cannot catch a moved server module.
++            build.onEnd((result) => {
++                // Another plugin already failed the build, so do not bury its error under ours.
++                if (result.errors.length > 0 || !requiresMiddlewareConfigRewrite || middlewareConfigRewritten) {
++                    return;
++                }
++                throw new Error("Next.js " + buildOpts.nextVersion + " middleware config patch matched nothing: " +
++                    "next/dist/server/next-server.js was not rewritten (getMiddlewareConfig). " +
++                    "Next.js likely moved or reshaped the server module, and the Worker would try to load " +
++                    "the middleware manifest from disk.");
++            });
++        },
++    };
+ }
+ // Do not try to load Node middlewares
+ export const disableNodeMiddlewareRule = `
+@@ -45,6 +73,19 @@ fix: |-
+     // patched by open next
+   }
+ `;
++// Next 16.5 reads functions-config-manifest before its Node middleware hook.
++// OpenNext runs bundled proxy/middleware separately. Do not make workerd
++// try a dynamic filesystem require (or dispatch native Go middleware).
++const disableMiddlewareConfigRule = `
++rule:
++  pattern:
++    selector: method_definition
++    context: "class { getMiddlewareConfig($$$PARAMS) { $$$_ } }"
++fix: |-
++  getMiddlewareConfig($$$PARAMS) {
++    return undefined;
++  }
++`;
+ export const buildIdRule = `
+ rule:
+   pattern:
+diff --git a/dist/cli/build/patches/plugins/turbopack.js b/dist/cli/build/patches/plugins/turbopack.js
+index e91c64d1f66da8879d053aa6095b8bd72c7380a8..ac03a5e73b34347404872c6a7010c7c7a9c745bd 100644
+--- a/dist/cli/build/patches/plugins/turbopack.js
++++ b/dist/cli/build/patches/plugins/turbopack.js
+@@ -3,12 +3,13 @@ import path from "node:path";
+ import { applyRule, parseCode, patchCode } from "@opennextjs/aws/build/patch/astCodePatcher.js";
+ import { getCrossPlatformPathRegex } from "@opennextjs/aws/utils/regex.js";
+ import { normalizePath } from "../../../utils/normalize-path.js";
++// Next 16.5 also defines requireChunk(). Do not shadow its promise-returning helper.
+ const inlineChunksRule = `
+ rule:
+   kind: call_expression
+   pattern: require(resolved)
+ fix:
+-  requireChunk(chunkPath)
++  requireBundledChunk(chunkPath)
+ `;
+ /**
+  * Replace Turbopack's `loadWebAssemblyModule` with a call to our generated `loadWasmChunk`.
+@@ -369,7 +370,7 @@ function inlineChunksFn(tracedFiles) {
+     // From the outputs, we extract every chunks
+     const chunks = getInlinableChunks(tracedFiles);
+     return `
+-  function requireChunk(chunkPath) {
++  function requireBundledChunk(chunkPath) {
+     switch(chunkPath) {
+ ${chunks
+         .map((chunk) => `      case "${
 diff --git a/dist/cli/templates/cache-components-scheduler.js b/dist/cli/templates/cache-components-scheduler.js
 new file mode 100644
 index 0000000000000000000000000000000000000000..c5cdcf39352f6f069870152f6daa3e01384af780
