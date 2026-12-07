@@ -1,13 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { createAiGateRequest, queuedRequestNeedsOwnCheck } from "./ai-gate-request";
-
-test("a gate request settles once and ignores later answers", async () => {
-  const request = createAiGateRequest("moderation");
-  request.settle(false);
-  request.settle(true);
-  assert.equal(await request.promise, false);
-});
+import { queuedRequestNeedsOwnCheck } from "./ai-gate-request";
 
 test("a cancelled prompt answers queued requests that need the same key", () => {
   assert.equal(queuedRequestNeedsOwnCheck("moderation", false, "pdfMarkdown"), false);

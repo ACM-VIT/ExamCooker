@@ -176,13 +176,6 @@ it("cancels a pending detail on filter navigation without reviving that detail",
   assert.equal(b.window.document.querySelectorAll(".card").length, 1);
 });
 
-it("renders every module URL without separator punctuation", async (t) => {
-  const b = await browser(t);
-  await b.opening({ ...source("course", "one"), text: "# One\nModule (reference: https://example.com/chapter, video: https://example.com/watch)." });
-  const links = Array.from(b.window.document.querySelectorAll(".body-text a"), (link) => link.getAttribute("href"));
-  assert.deepEqual(links, ["https://example.com/chapter", "https://example.com/watch"]);
-});
-
 it("preserves balanced URL parentheses while removing surrounding punctuation", async (t) => {
   const b = await browser(t);
   await b.opening({ ...source("course", "one"), text: "# One\nModule (reference: https://example.com/lecture_(1).pdf, video: https://example.com/topic_(part_(2))).\n[Notes](https://example.com/notes_(3))\nreference: https://example.com/encoded_%281%29.pdf" });
