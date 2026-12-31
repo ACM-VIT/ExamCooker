@@ -26,3 +26,8 @@ test("ReCAT labels and slugs round-trip without matching regular CAT exams", () 
     "CAT_2",
   ]);
 });
+
+test("names inherited from Object are not exam types", () => {
+  assert.equal(parseExamTypeInput("constructor"), null);
+  assert.equal(examSlugToType("constructor"), null);
+});
