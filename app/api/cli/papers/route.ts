@@ -140,7 +140,7 @@ export async function GET(request: NextRequest) {
     slot: searchParams.get("slot"),
     semester: semester.value,
     campus: campus.value,
-    answerKeysOnly: parseBooleanFlag(searchParams.get("answerKeys")),
+    hasAnswerKey: parseBooleanFlag(searchParams.get("answerKeys")) || null,
     includeDrafts,
     page: parsePage(searchParams.get("page")),
     limit: parseLimit(searchParams.get("limit")),
