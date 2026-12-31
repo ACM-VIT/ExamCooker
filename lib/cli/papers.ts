@@ -1,4 +1,4 @@
-import { and, count, desc, eq, ilike, isNull, or, sql, type SQL } from "drizzle-orm";
+import { and, count, desc, eq, ilike, inArray, isNull, or, type SQL } from "drizzle-orm";
 import type { Campus, ExamType, Semester } from "@/db";
 import { course, db, pastPaper } from "@/db";
 import { normalizeCourseCode } from "@/lib/course-tags";
@@ -72,7 +72,9 @@ export function buildPaperSearchWhere(input: PaperSearchFilters) {
   }
   if (input.slot) {
     // Uploads keep the slot as it was typed, so "a1" and "A1" both exist.
-    clauses.push(eq(sql`upper(${pastPaper.slot})`, input.slot.trim().toUpperCase()));
+    // Matching both spellings, not upper(slot), keeps the slot indexes usable.
+    const slot = input.slot.trim();
+    clauses.push(inArray(pastPaper.slot, [slot.toUpperCase(), slot.toLowerCase()]));
   }
   if (input.semester) {
     clauses.push(eq(pastPaper.semester, input.semester));
