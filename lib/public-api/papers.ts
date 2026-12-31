@@ -2,10 +2,8 @@ import { and, count, desc, eq, inArray, isNull } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { course, db, pastPaper, pastPaperToTag, tag } from "@/db";
 import { buildPaperSearchWhere } from "@/lib/cli/papers";
-import { examTypeLabel } from "@/lib/exam-slug";
-import { normalizeGcsUrl } from "@/lib/normalize-gcs-url";
+import { formatPaper } from "@/lib/public-api/paper-format";
 import type { PapersQuery } from "@/lib/public-api/papers-query";
-import { absoluteUrl, getPastPaperDetailPath, normalizeTitle } from "@/lib/seo";
 
 const questionPaper = alias(pastPaper, "questionPaper");
 const questionPaperCourse = alias(course, "questionPaperCourse");
@@ -75,28 +73,7 @@ export async function searchPublicPapers({ q, page, limit, ...filters }: PapersQ
   const total = totals[0]?.total ?? 0;
 
   return {
-    papers: rows.map((row) => ({
-      id: row.id,
-      title: normalizeTitle(row.title),
-      url: paperUrl(row.id, row.courseCode),
-      fileUrl: normalizeGcsUrl(row.fileUrl) ?? row.fileUrl,
-      thumbnailUrl: normalizeGcsUrl(row.thumbnailUrl) ?? null,
-      course: row.courseCode
-        ? { code: row.courseCode, title: row.courseTitle }
-        : null,
-      examType: row.examType,
-      examLabel: row.examType ? examTypeLabel(row.examType) : null,
-      year: row.year,
-      semester: row.semester === "UNKNOWN" ? null : row.semester,
-      campus: row.campus,
-      slot: row.slot,
-      hasAnswerKey: row.hasAnswerKey,
-      questionPaper: paperLink(row.questionPaperId, row.questionPaperCourseCode),
-      answerKey: paperLink(row.answerKeyId, row.answerKeyCourseCode),
-      tags: tags.get(row.id) ?? [],
-      createdAt: row.createdAt.toISOString(),
-      updatedAt: row.updatedAt.toISOString(),
-    })),
+    papers: rows.map((row) => formatPaper(row, tags.get(row.id) ?? [])),
     pagination: {
       page,
       limit,
@@ -105,14 +82,6 @@ export async function searchPublicPapers({ q, page, limit, ...filters }: PapersQ
       hasNextPage: page * limit < total,
     },
   };
-}
-
-function paperUrl(id: string, courseCode: string | null) {
-  return absoluteUrl(getPastPaperDetailPath(id, courseCode));
-}
-
-function paperLink(id: string | null, courseCode: string | null) {
-  return id ? { id, url: paperUrl(id, courseCode) } : null;
 }
 
 async function loadTagNames(paperIds: string[]) {

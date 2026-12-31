@@ -32,6 +32,7 @@ test("filters accept the spellings people type", () => {
 test("invalid and unknown parameters are refused by name", () => {
   for (const [query, field] of [
     ["examType=cat-9", "examType"],
+    ["examType=constructor", "examType"],
     ["year=latest", "year"],
     ["semester=spring", "semester"],
     ["campus=delhi", "campus"],
