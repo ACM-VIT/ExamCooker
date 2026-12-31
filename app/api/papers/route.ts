@@ -4,13 +4,13 @@ import { and, count, desc, eq, exists, ilike, inArray, isNull, or, type SQL } fr
 import { normalizeGcsUrl } from '@/lib/normalize-gcs-url'
 import { getPastPaperDetailPath } from '@/lib/seo'
 import { examTypeLabel } from '@/lib/exam-slug'
+import { checkApiKey } from '@/lib/public-api/api-key'
 import { course, db, pastPaper, pastPaperToTag, tag } from '@/db'
 
 const DEFAULT_LIMIT = 40
 const MAX_LIMIT = 200
 const BASE_URL = (process.env.NEXT_PUBLIC_BASE_URL || 'https://examcooker.acmvit.in').replace(/\/$/, '')
 const SOURCE_HOST = safeHostname(BASE_URL)
-const API_KEYS = loadApiKeys()
 
 type PastPaperWithTags = {
   id: string
@@ -190,12 +190,11 @@ export async function GET(req: NextRequest) {
   } catch (error) {
     unstable_rethrow(error)
     console.error('papers api error', error)
-    const message = error instanceof Error ? error.message : 'Unexpected error while fetching papers'
     return NextResponse.json(
       {
         success: false,
         source: SOURCE_HOST,
-        error: message,
+        error: 'Could not load papers',
       },
       { status: 500 }
     )
@@ -276,63 +275,11 @@ function safeHostname(url: string): string {
 }
 
 function authorizeRequest(req: NextRequest): NextResponse | null {
-  if (API_KEYS.length === 0) {
-    return NextResponse.json(
-      {
-        success: false,
-        source: SOURCE_HOST,
-        error: 'EXAMCOOKER_API_KEY is not configured on the server',
-      },
-      { status: 500 }
-    )
-  }
+  const denied = checkApiKey(req.headers)
+  if (!denied) return null
 
-  const providedKey = extractApiKey(req)
-  if (!providedKey) {
-    return NextResponse.json(
-      {
-        success: false,
-        source: SOURCE_HOST,
-        error: 'Missing API key',
-      },
-      { status: 401 }
-    )
-  }
-
-  if (!API_KEYS.includes(providedKey)) {
-    return NextResponse.json(
-      {
-        success: false,
-        source: SOURCE_HOST,
-        error: 'Invalid API key',
-      },
-      { status: 401 }
-    )
-  }
-
-  return null
-}
-
-function extractApiKey(req: NextRequest): string | null {
-  const authHeader =
-    req.headers.get('authorization') ||
-    req.headers.get('authentication') ||
-    req.headers.get('Authentication')
-  if (authHeader) {
-    const token = authHeader.replace(/^Bearer\s+/i, '').trim()
-    if (token) return token
-  }
-
-  const headerKeys = ['x-api-key', 'api-key']
-  for (const header of headerKeys) {
-    const value = req.headers.get(header)
-    if (value) return value.trim()
-  }
-
-  return null
-}
-
-function loadApiKeys(): string[] {
-  const key = (process.env.EXAMCOOKER_API_KEY || '').trim()
-  return key ? [key] : []
+  return NextResponse.json(
+    { success: false, source: SOURCE_HOST, error: denied.error },
+    { status: denied.status },
+  )
 }
