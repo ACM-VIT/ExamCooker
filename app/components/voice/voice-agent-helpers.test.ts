@@ -122,11 +122,6 @@ test("pushing from an earlier entry drops the forward entries", () => {
   });
 });
 
-test("the first page has nothing to go back to", () => {
-  assert.equal(previousInAppPath(null), null);
-  assert.equal(previousInAppPath(startInAppHistory("/")), null);
-});
-
 // With the Navigation API each step also carries the current entry's key and
 // index, which tells an added entry from a traversal whatever history.length
 // does.

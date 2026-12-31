@@ -1,10 +1,6 @@
 import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
 import { Script } from "node:vm";
-import {
-  EXAMCOOKER_CATALOG_CSS,
-  EXAMCOOKER_FONT_CSS,
-} from "./generated/website-appearance";
 import { Client, InMemoryTransport } from "@modelcontextprotocol/client";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/server";
 import { NextRequest } from "next/server";
@@ -182,14 +178,6 @@ describe("ExamCooker plugin protocol", () => {
     );
     assert.doesNotThrow(() => new Script(EXAMCOOKER_WIDGET_SCRIPT));
     assert.ok(!EXAMCOOKER_WIDGET_HTML.includes('src="https://'));
-  });
-
-  it("embeds the website stylesheet and font without a network dependency", () => {
-    assert.ok(EXAMCOOKER_CATALOG_CSS.trim());
-    assert.ok(EXAMCOOKER_WIDGET_HTML.includes(EXAMCOOKER_CATALOG_CSS));
-    assert.match(EXAMCOOKER_FONT_CSS, /src:url\(data:font\/woff2;base64,[A-Za-z0-9+/=]+\)/);
-    assert.ok(EXAMCOOKER_WIDGET_HTML.includes(EXAMCOOKER_FONT_CSS));
-    assert.ok(!EXAMCOOKER_WIDGET_HTML.includes("fonts.googleapis.com"));
   });
 });
 

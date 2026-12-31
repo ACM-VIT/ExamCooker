@@ -1,4 +1,4 @@
-import { and, count, desc, eq, ilike, isNull, or, type SQL } from "drizzle-orm";
+import { and, count, desc, eq, ilike, isNull, or, sql, type SQL } from "drizzle-orm";
 import type { Campus, ExamType, Semester } from "@/db";
 import { course, db, pastPaper } from "@/db";
 import { normalizeCourseCode } from "@/lib/course-tags";
@@ -9,7 +9,7 @@ import { getPastPaperDetailPath } from "@/lib/seo";
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
-export type CliPaperSearchFilters = {
+export type PaperSearchFilters = {
   query?: string | null;
   course?: string | null;
   examType?: ExamType | null;
@@ -17,8 +17,11 @@ export type CliPaperSearchFilters = {
   slot?: string | null;
   semester?: Semester | null;
   campus?: Campus | null;
-  answerKeysOnly?: boolean;
+  hasAnswerKey?: boolean | null;
   includeDrafts?: boolean;
+};
+
+export type CliPaperSearchFilters = PaperSearchFilters & {
   page: number;
   limit: number;
 };
@@ -27,10 +30,7 @@ function buildPageUrl(baseUrl: string, paperId: string, courseCode?: string | nu
   return `${baseUrl.replace(/\/$/, "")}${getPastPaperDetailPath(paperId, courseCode)}`;
 }
 
-export async function searchCliPapers(
-  baseUrl: string,
-  input: CliPaperSearchFilters,
-) {
+export function buildPaperSearchWhere(input: PaperSearchFilters) {
   // Drafts are uploads awaiting review; archived copies are never listed.
   const clauses: (SQL | undefined)[] = [isNull(pastPaper.moderationArchivedAt)];
   const trimmedQuery = input.query?.trim();
@@ -71,7 +71,9 @@ export async function searchCliPapers(
     clauses.push(eq(pastPaper.year, input.year));
   }
   if (input.slot) {
-    clauses.push(eq(pastPaper.slot, input.slot));
+    // Uploads keep the slot as it was typed, so "a1" and "A1+ta1" both exist.
+    // PastPaper_upper_slot_courseId_idx covers this expression.
+    clauses.push(eq(sql`upper(${pastPaper.slot})`, input.slot.trim().toUpperCase()));
   }
   if (input.semester) {
     clauses.push(eq(pastPaper.semester, input.semester));
@@ -79,11 +81,18 @@ export async function searchCliPapers(
   if (input.campus) {
     clauses.push(eq(pastPaper.campus, input.campus));
   }
-  if (input.answerKeysOnly) {
-    clauses.push(eq(pastPaper.hasAnswerKey, true));
+  if (input.hasAnswerKey !== null && input.hasAnswerKey !== undefined) {
+    clauses.push(eq(pastPaper.hasAnswerKey, input.hasAnswerKey));
   }
 
-  const where = clauses.length > 0 ? and(...clauses) : undefined;
+  return and(...clauses);
+}
+
+export async function searchCliPapers(
+  baseUrl: string,
+  input: CliPaperSearchFilters,
+) {
+  const where = buildPaperSearchWhere(input);
   const offset = Math.max(0, (input.page - 1) * input.limit);
 
   const [totalRows, rows] = await Promise.all([

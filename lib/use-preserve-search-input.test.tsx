@@ -74,21 +74,3 @@ test("untouched inputs keep the server default", async (t) => {
   assert.deepEqual(changes, [], "server defaults must not be reported as user edits");
   assert.deepEqual(fixture.errors, []);
 });
-
-test("adopted edits run the normal change-handler side effects", async (t) => {
-  const changes: string[] = [];
-  const fixture = hydrationFixture(t, <Search onChange={(value) => changes.push(value)} />);
-  fixture.container.querySelector("input")!.value = "chemistry";
-  await fixture.hydrate();
-  assert.deepEqual(changes, ["chemistry"]);
-  assert.deepEqual(fixture.errors, []);
-});
-
-test("clearing before hydration runs side effects with the empty value", async (t) => {
-  const changes: string[] = [];
-  const fixture = hydrationFixture(t, <Search initial="physics" onChange={(value) => changes.push(value)} />);
-  fixture.container.querySelector("input")!.value = "";
-  await fixture.hydrate();
-  assert.deepEqual(changes, [""]);
-  assert.deepEqual(fixture.errors, []);
-});

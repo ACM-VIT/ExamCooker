@@ -537,6 +537,11 @@ export const pastPaper = cockroachTable(
       table.courseId.asc(),
       table.slot.asc(),
     ),
+    index("PastPaper_upper_slot_courseId_idx").using(
+      "btree",
+      sql`upper(${table.slot})`,
+      table.courseId.asc(),
+    ),
     index("PastPaper_courseId_year_idx").using(
       "btree",
       table.courseId.asc(),

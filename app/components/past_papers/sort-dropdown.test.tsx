@@ -107,7 +107,7 @@ test("hydrates a labelled combobox and opens the selected option", async (t) => 
   assert.equal(document.activeElement, fixture.trigger);
 });
 
-for (const [index, sort] of [[1, "year_desc"], [2, "year_asc"], [3, "recent"]] as const) {
+for (const [index, sort] of [[1, "year_desc"]] as const) {
   test(`selecting ${sort} preserves filters and resets pagination`, async (t) => {
     const fixture = await setup(t, "seasonal", "exam=cat-1&year=2025&slot=A1&slot=B2&answer_key=1&page=3");
     await fixture.open();

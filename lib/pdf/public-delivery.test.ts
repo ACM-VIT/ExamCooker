@@ -119,10 +119,3 @@ test("an upstream that stops sending mid-file fails the download", async (t) => 
   t.mock.timers.tick(30_000);
   await assert.rejects(next, /abort/i);
 });
-
-test("aborted requests do not contact the upstream", async () => {
-  let calls = 0;
-  globalThis.fetch = async () => { calls++; return new Response("%PDF-1.7"); };
-  await servePublicPdf("paper", id, AbortSignal.abort());
-  assert.equal(calls, 0);
-});

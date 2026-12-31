@@ -30,11 +30,11 @@ const TYPE_TO_LABEL: Record<ExamType, string> = {
     OTHER: "Other",
 };
 
-const SLUG_TO_TYPE: Record<string, ExamType> = Object.fromEntries(
-    Object.entries(TYPE_TO_SLUG).map(([k, v]) => [v, k as ExamType]),
+const SLUG_TO_TYPE = new Map(
+    Object.entries(TYPE_TO_SLUG).map(([type, slug]) => [slug, type as ExamType]),
 );
 
-const INPUT_TO_TYPE: Record<string, ExamType> = {
+const INPUT_TO_TYPE = new Map<string, ExamType>(Object.entries({
     cat1: "CAT_1",
     "cat 1": "CAT_1",
     "cat i": "CAT_1",
@@ -77,7 +77,7 @@ const INPUT_TO_TYPE: Record<string, ExamType> = {
     quizzes: "QUIZ",
     "continuous internal": "CIA",
     "continuous internal assessment": "CIA",
-};
+}));
 
 function normalizeExamTypeInput(value: string) {
     return value
@@ -93,7 +93,7 @@ export function examTypeToSlug(type: ExamType): string {
 }
 
 export function examSlugToType(slug: string): ExamType | null {
-    return SLUG_TO_TYPE[slug.toLowerCase()] ?? null;
+    return SLUG_TO_TYPE.get(slug.toLowerCase()) ?? null;
 }
 
 export function parseExamTypeInput(value: string | null | undefined): ExamType | null {
@@ -101,11 +101,11 @@ export function parseExamTypeInput(value: string | null | undefined): ExamType |
     if (!normalized) return null;
 
     const enumKey = normalized.replace(/\s+/g, "_").toUpperCase();
-    if (enumKey in TYPE_TO_SLUG) {
+    if (Object.hasOwn(TYPE_TO_SLUG, enumKey)) {
         return enumKey as ExamType;
     }
 
-    return INPUT_TO_TYPE[normalized] ?? INPUT_TO_TYPE[normalized.replace(/\s+/g, "")] ?? null;
+    return INPUT_TO_TYPE.get(normalized) ?? INPUT_TO_TYPE.get(normalized.replace(/\s+/g, "")) ?? null;
 }
 
 export function examTypeLabel(type: ExamType): string {

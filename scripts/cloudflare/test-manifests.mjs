@@ -107,6 +107,43 @@ test("Cloudflare leaves proxy dispatch to OpenNext in the installed Next server"
   assert.equal(await server.loadNodeMiddleware(), undefined);
 });
 
+test("a real bundle registers the Next server rewrite", async () => {
+  const requireFromAdapter = createRequire(adapterEntry);
+  const { build } = requireFromAdapter("esbuild");
+  const { ContentUpdater } = await import(
+    pathToFileURL(requireFromAdapter.resolve("@opennextjs/aws/plugins/content-updater.js"))
+  );
+  const root = tmpdir();
+  const buildOpts = {
+    nextVersion: require("next/package.json").version,
+    outputDir: root,
+    monorepoRoot: root,
+    appBuildOutputPath: root,
+  };
+  const updater = new ContentUpdater(buildOpts);
+  const serverPath = require.resolve("next/dist/server/next-server.js");
+  const { outputFiles } = await build({
+    entryPoints: [serverPath],
+    bundle: true,
+    write: false,
+    platform: "node",
+    logLevel: "silent",
+    plugins: [
+      {
+        name: "only-the-server-module",
+        setup({ onResolve }) {
+          onResolve({ filter: /.*/ }, ({ kind }) =>
+            kind === "entry-point" ? undefined : { external: true },
+          );
+        },
+      },
+      patchNextServer(updater, buildOpts),
+      updater.plugin,
+    ],
+  });
+  assert.match(outputFiles[0].text, /getMiddlewareConfig\([^)]*\) \{\s*return (?:void 0|undefined);\s*\}/);
+});
+
 test("Cloudflare packaging fails when the middleware config rewrite no longer matches", async () => {
   const serverPath = require.resolve("next/dist/server/next-server.js");
   const updater = nextServerUpdater();

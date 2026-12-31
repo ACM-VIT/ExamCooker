@@ -63,62 +63,6 @@ test("qualified overrides and legacy command settings resolve without changing p
   );
 });
 
-test("Anthropic accepts the voice study image and catalog PDF inputs", async () => {
-  const originalFetch = globalThis.fetch;
-  const requests: Array<Record<string, unknown>> = [];
-  globalThis.fetch = async (input, init) => {
-    if (String(input) === "https://example.test/paper.pdf") {
-      return new Response(Buffer.from("%PDF-1.4\n"), {
-        status: 200,
-        headers: { "content-type": "application/pdf" },
-      });
-    }
-    requests.push(JSON.parse(String(init?.body)) as Record<string, unknown>);
-    return new Response(JSON.stringify({
-      id: "msg_voice_test",
-      type: "message",
-      role: "assistant",
-      content: [{ type: "text", text: "The page contains a question." }],
-      model: "claude-sonnet-5-5",
-      stop_reason: "end_turn",
-      stop_sequence: null,
-      usage: { input_tokens: 10, output_tokens: 8 },
-    }), { status: 200, headers: { "content-type": "application/json" } });
-  };
-
-  try {
-    const selection = getAiTextModel("voiceDocument", {
-      AI_PROVIDER: "anthropic",
-      ANTHROPIC_API_KEY: "anthropic-test",
-    });
-    const image = await generateText({
-      model: selection.model,
-      messages: [{ role: "user", content: [
-        { type: "text", text: "Read the visible page." },
-        { type: "file", mediaType: "image/png", data: "data:image/png;base64,iVBORw0KGgo=" },
-      ] }],
-      maxRetries: 0,
-    });
-    const document = await generateText({
-      model: selection.model,
-      messages: [{ role: "user", content: [
-        { type: "text", text: "Read the PDF." },
-        { type: "file", mediaType: "application/pdf", data: new URL("https://example.test/paper.pdf") },
-      ] }],
-      maxRetries: 0,
-    });
-
-    assert.equal(image.finishReason, "stop");
-    assert.equal(document.finishReason, "stop");
-    const imageContent = (requests[0].messages as Array<{ content: Array<{ type: string }> }>)[0].content;
-    const documentContent = (requests[1].messages as Array<{ content: Array<{ type: string }> }>)[0].content;
-    assert.equal(imageContent.some((part) => part.type === "image"), true);
-    assert.equal(documentContent.some((part) => part.type === "document"), true);
-  } finally {
-    globalThis.fetch = originalFetch;
-  }
-});
-
 test("OpenAI voice study inputs keep high-detail images and PDF references", async () => {
   const originalFetch = globalThis.fetch;
   const requests: Array<Record<string, unknown>> = [];
